@@ -1,0 +1,266 @@
+{#- Cotización. Variables: q (datos de la cotización), cfg (DesignConfig como dict).
+    Solo presentación: los importes ya vienen calculados por el backend. -#}
+{% set c = cfg.colors %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{{ q.folio }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: {{ cfg.page.margin_mm }}mm {{ cfg.page.margin_mm }}mm {{ cfg.page.margin_mm + 2 }}mm;
+    {% if cfg.page.show_bars %}
+    border-top: 2.2mm solid {{ c.primary }};
+    border-bottom: 2.2mm solid {{ c.primary }};
+    padding: 3.5mm 0;
+    {% endif %}
+    @bottom-right {
+      content: "{{ q.folio }} · Página " counter(page) " de " counter(pages);
+      font: 6.5pt Arial, "Liberation Sans", Helvetica, sans-serif; color: #6b7280;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: {{ cfg.page.font_size_pt }}pt;
+         color: {{ c.text }}; margin: 0; }
+  table { border-collapse: collapse; width: 100%; }
+  .lbl { color: {{ c.primary }}; font-weight: bold; font-size: 0.85em; text-transform: uppercase; }
+  .box { border: 0.6mm solid {{ c.border }}; border-radius: 2.5mm; }
+
+  /* Encabezado */
+  .head td { vertical-align: top; padding: 0; }
+  .logo img { width: {{ cfg.header.logo_width_mm }}mm; }
+  .title-box { padding: 2.5mm 5mm; margin-bottom: 2.5mm; }
+  .title-box table td { vertical-align: middle; }
+  .title { color: {{ c.primary }}; font-size: 1.5em; font-weight: bold; text-align: center; }
+  .doc-title { color: {{ c.primary }}; font-size: 1.6em; width: 32mm; font-weight: bold; text-align: right; white-space: nowrap; }
+  .folio-box { width: 80mm; margin-left: auto; padding: 1.5mm 3mm; }
+  .folio-box td { padding: 0.4mm 1mm; }
+  .folio-box td.k { text-align: right; width: 42%; }
+  .folio-box td.v { white-space: nowrap; text-align: center; font-weight: bold; border-bottom: 0.3mm solid {{ c.text }}; }
+
+  /* Empresa */
+  .company { margin: 2mm 0 3mm; }
+  .company td { padding: 0.3mm 0; }
+  .company td.k { text-align: right; width: 18mm; padding-right: 1.5mm; }
+  .company td.v { font-weight: bold; font-size: 1.1em; }
+  .company td.v.agent { font-weight: normal; }
+
+  /* Cliente */
+  .client { margin: 0 0 3mm 8%; width: 92%; overflow: hidden; }
+  .client .bar { height: 3.5mm; background: {{ c.primary }}; margin: 2.5mm 3mm 0; }
+  .client .body { padding: 2.5mm 3mm 3mm; }
+  .client .name { font-weight: bold; }
+  .client .extra { margin-top: 1.2mm; color: #374151; }
+  .client .extra > span { margin-right: 5mm; }
+
+  /* Partidas */
+  .items { table-layout: fixed; }
+  .items thead { display: table-header-group; }
+  .items th { text-align: center; background: {{ c.primary }}; color: #fff; font-weight: bold; padding: 1.4mm 1mm;
+              border: 0.3mm solid {{ c.primary }}; }
+  .items td { border: 0.3mm solid #4b5563; padding: 0.9mm 1.2mm; vertical-align: top; }
+  .items tr, .items tbody.grp { page-break-inside: avoid; }
+  .items tr.alt td { background: {{ c.stripe }}; }
+  .items .qty { width: 9%; text-align: center; }
+  .items .sku { width: 12%; text-align: center; word-wrap: break-word; }
+  .items .desc { text-align: center; word-wrap: break-word; }
+  .items th.desc { text-align: center; }
+  .items .price { width: 13%; }
+  .items .total { width: 13%; }
+  .items tr.note td.desc { font-size: 0.95em; }
+  .cur { float: left; }
+  .amt { display: block; text-align: right; }
+
+  /* Términos y totales */
+  .after { page-break-inside: avoid; }
+  .after > tbody > tr > td { vertical-align: top; padding: 0; }
+  .terms { border: 0.4mm solid #111; border-top: 0; padding: 1mm 1.5mm 1.5mm; }
+  .terms .intro { font-style: italic; margin-bottom: 2.5mm; }
+  .terms p { margin: 0.6mm 0; }
+  .totals td { padding: 0.5mm 1.2mm; border: 0.3mm solid #4b5563; }
+  .totals td.k { color: {{ c.primary }}; font-weight: bold; border: 0; }
+  .totals tr.grand td { font-weight: bold; }
+  .totals tr.grand td.k { border: 0; }
+  .fx { font-size: 0.85em; color: #4b5563; margin-top: 1.5mm; text-align: right; }
+
+  /* Bloques inferiores */
+  .block { margin-top: 3mm; page-break-inside: avoid; }
+  .notes .t { font-weight: bold; color: {{ c.primary }}; margin-bottom: 1mm; }
+  .notes .body { white-space: pre-line; }
+  .bank { width: auto; min-width: 72mm; border: 0.3mm solid #111; }
+  .bank td { padding: 0.6mm 1.5mm; white-space: nowrap; }
+  .bank .t { text-align: center; border-bottom: 0.3mm solid #111; font-size: 1.1em; }
+  .bank .bn { font-weight: bold; font-size: 1.15em; }
+  .bank .bl { text-align: right; }
+  .bank .bl img { height: 7mm; }
+  .bank .f b { font-weight: bold; }
+  .brands .t { font-weight: bold; font-size: 0.9em; margin-bottom: 1.5mm; }
+  .brands .logos { table-layout: fixed; }
+  .brands .logos td { text-align: center; vertical-align: middle; padding: 0 2mm; }
+  .brands .logos img { max-height: {{ cfg.brands.logo_height_mm }}mm; max-width: 100%; }
+  .footer { text-align: center; }
+  .footer .contact { font-weight: bold; font-size: 0.9em; }
+  .footer .wa { font-weight: bold; margin-top: 1mm; }
+  .footer .wa img { height: 3.6mm; vertical-align: middle; margin-right: 1mm; }
+  .footer .thanks { font-style: italic; font-weight: bold; font-size: 1.15em; margin-top: 2.5mm; }
+</style>
+</head>
+<body>
+
+{# ───── Encabezado ───── #}
+{% set logo_cell %}
+  <td class="logo" style="width: {{ cfg.header.logo_width_mm + 6 }}mm; text-align: {{ cfg.header.logo_position }};">
+    {% if cfg.header.logo %}<img src="{{ cfg.header.logo | asset }}" alt="">{% endif %}
+  </td>
+{% endset %}
+<table class="head">
+  <tr>
+    {% if cfg.header.logo_position == "left" %}{{ logo_cell }}{% endif %}
+    <td>
+      <div class="box title-box">
+        <table><tr>
+          <td class="title">{{ cfg.header.title }}</td>
+          <td class="doc-title">{{ cfg.header.doc_title }}</td>
+        </tr></table>
+      </div>
+      <div class="box folio-box">
+        <table>
+          <tr><td class="k lbl">Cotización No.</td><td class="v">{{ q.folio }}</td></tr>
+          <tr><td class="k lbl">Fecha:</td><td class="v">{{ q.date | long_date }}</td></tr>
+          {% if q.validity_text %}<tr><td class="k lbl">Vencimiento</td><td class="v">{{ q.validity_text }}</td></tr>{% endif %}
+        </table>
+      </div>
+    </td>
+    {% if cfg.header.logo_position == "right" %}{{ logo_cell }}{% endif %}
+  </tr>
+</table>
+
+{# ───── Empresa y agente ───── #}
+{% if cfg.company.show %}
+<table class="company" style="width: auto;">
+  {% if cfg.company.address %}<tr><td class="k lbl">Dirección:</td><td class="v">{{ cfg.company.address }}</td></tr>{% endif %}
+  {% if cfg.company.phone %}<tr><td class="k lbl">Telefono:</td><td class="v">{{ cfg.company.phone }}</td></tr>{% endif %}
+  {% if cfg.company.email %}<tr><td class="k lbl">Correo:</td><td class="v">{{ cfg.company.email }}</td></tr>{% endif %}
+  {% if cfg.company.show_agent and q.agent_name %}<tr><td class="k lbl">Agente:</td><td class="v agent">{{ q.agent_name }}</td></tr>{% endif %}
+</table>
+{% endif %}
+
+{# ───── Cliente ───── #}
+{% set cb = cfg.client_box %}
+<div class="box client">
+  <div class="bar"></div>
+  <div class="body">
+    <span class="lbl">{{ cb.label }}:</span> <span class="name">{{ q.client_name }}</span>
+    {% set extras = [] %}
+    {% if cb.show_rfc and q.client_rfc %}{% set _ = extras.append(("RFC", q.client_rfc)) %}{% endif %}
+    {% if cb.show_contact and q.client_contact %}{% set _ = extras.append(("Atención", q.client_contact)) %}{% endif %}
+    {% if cb.show_phone and q.client_phone %}{% set _ = extras.append(("Tel.", q.client_phone)) %}{% endif %}
+    {% if cb.show_email and q.client_email %}{% set _ = extras.append(("Correo", q.client_email)) %}{% endif %}
+    {% if extras %}
+    <div class="extra">{% for k, v in extras %}<span><span class="lbl">{{ k }}:</span> {{ v }}</span>{% endfor %}</div>
+    {% endif %}
+    {% if cb.show_address and q.client_address %}<div class="extra"><span><span class="lbl">Dirección:</span> {{ q.client_address }}</span></div>{% endif %}
+  </div>
+</div>
+
+{# ───── Partidas (solo renglones reales) ───── #}
+{% set t = cfg.table %}
+{% set cols = 5 if t.show_sku else 4 %}
+<table class="items">
+  <thead>
+    <tr>
+      <th class="qty">{{ t.label_qty }}</th>
+      {% if t.show_sku %}<th class="sku">{{ t.label_sku }}</th>{% endif %}
+      <th class="desc">{{ t.label_description }}</th>
+      <th class="price">{{ t.label_unit_price }}</th>
+      <th class="total">{{ t.label_total }}</th>
+    </tr>
+  </thead>
+    {% for it in q["items"] %}
+    <tbody class="grp">
+    {% set alt = t.stripes and loop.index is even %}
+    {% if it.description or it.sku %}
+    <tr class="{{ 'alt' if alt }}">
+      <td class="qty">{{ it.qty | qty }}</td>
+      {% if t.show_sku %}<td class="sku">{{ it.sku }}</td>{% endif %}
+      <td class="desc">{{ it.description }}</td>
+      <td class="price"><span class="cur">$</span><span class="amt">{{ it.unit_price | money }}</span></td>
+      <td class="total"><span class="cur">$</span><span class="amt">{{ it.line_total | money }}</span></td>
+    </tr>
+    {% endif %}
+    {% if it.note %}
+    <tr class="note {{ 'alt' if alt }}">
+      <td class="qty"></td>
+      {% if t.show_sku %}<td class="sku"></td>{% endif %}
+      <td class="desc">{{ it.note }}</td>
+      <td class="price"></td>
+      <td class="total"></td>
+    </tr>
+    {% endif %}
+    </tbody>
+    {% endfor %}
+</table>
+
+{# ───── Términos + totales ───── #}
+<table class="after">
+  <tr>
+    <td style="width: 74%;">
+      {% if cfg.terms.show and (cfg.terms.intro or cfg.terms["items"]) %}
+      <div class="terms">
+        {% if cfg.terms.intro %}<div class="intro">{{ cfg.terms.intro }}</div>{% endif %}
+        {% for term in cfg.terms["items"] %}<p><b>{{ loop.index }}.</b> {{ term }}</p>{% endfor %}
+      </div>
+      {% endif %}
+    </td>
+    <td>
+      <table class="totals">
+        <tr><td class="k">{{ cfg.totals.label_subtotal }}</td><td><span class="cur">$</span><span class="amt"><b>{{ q.subtotal | money }}</b></span></td></tr>
+        <tr><td class="k">{{ cfg.totals.label_tax }}</td><td><span class="cur">$</span><span class="amt"><b>{{ q.tax | money }}</b></span></td></tr>
+        <tr class="grand"><td class="k">{{ cfg.totals.label_total }}</td><td><span class="cur">$</span><span class="amt">{{ q.total | money }}</span></td></tr>
+      </table>
+      {% if q.currency == "USD" %}
+      <div class="fx">Importes en USD{% if q.exchange_rate %} · T.C. {{ q.exchange_rate }}{% endif %}</div>
+      {% endif %}
+    </td>
+  </tr>
+</table>
+
+{# ───── Bloques inferiores en el orden configurado ───── #}
+{% for block in cfg.order %}
+  {% if block == "notes" and cfg.notes.show and q.notes %}
+  <div class="block notes">
+    <div class="t">{{ cfg.notes.title }}</div>
+    <div class="body">{{ q.notes }}</div>
+  </div>
+  {% elif block == "bank" and cfg.bank.show %}
+  <div class="block">
+    <table class="bank">
+      {% if cfg.bank.title %}<tr><td class="t" colspan="2">{{ cfg.bank.title }}</td></tr>{% endif %}
+      <tr>
+        <td class="bn">{{ cfg.bank.bank_name }}</td>
+        <td class="bl">{% if cfg.bank.logo %}<img src="{{ cfg.bank.logo | asset }}" alt="">{% endif %}</td>
+      </tr>
+      {% for f in cfg.bank.fields %}
+      <tr><td class="f" colspan="2">{{ f.label }}: <b>{{ f.value }}</b></td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% elif block == "brands" and cfg.brands.show and cfg.brands.logos %}
+  <div class="block brands">
+    {% if cfg.brands.title %}<div class="t">{{ cfg.brands.title }}</div>{% endif %}
+    <table class="logos"><tr>{% for ref in cfg.brands.logos %}<td><img src="{{ ref | asset }}" alt=""></td>{% endfor %}</tr></table>
+  </div>
+  {% elif block == "footer" and cfg.footer.show %}
+  <div class="block footer">
+    {% if cfg.footer.contact_text %}<div class="contact">{{ cfg.footer.contact_text }}</div>{% endif %}
+    {% if cfg.footer.whatsapp %}
+    <div class="wa">{% if cfg.footer.show_whatsapp_icon %}<img src="{{ 'default:whatsapp.png' | asset }}" alt="">{% endif %}[{{ cfg.footer.whatsapp }}]</div>
+    {% endif %}
+    {% if cfg.footer.thanks %}<div class="thanks">{{ cfg.footer.thanks }}</div>{% endif %}
+  </div>
+  {% endif %}
+{% endfor %}
+
+</body>
+</html>

@@ -1,0 +1,14 @@
+.git
+.claude
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.env
+backend/*.db
+backend/*.bak*
+backend/storage
+backend/tests
+frontend/README.md
+CLAUDE.md
